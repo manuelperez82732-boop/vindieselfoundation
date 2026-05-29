@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 
 export default function Home() {
@@ -15,6 +15,7 @@ export default function Home() {
     message: ''
   });
   const [assistanceSubmitted, setAssistanceSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Estados para el Footer (Suscripción)
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -49,6 +50,7 @@ export default function Home() {
       opt2: "Family Economic Stabilization",
       opt3: "Urgent Humanitarian Aid / Health Support",
       btnSubmitForm: "Submit Official Application",
+      btnSubmitting: "Sending Application...",
       formSuccess: "Your application has been received successfully. Our institutional review committee will evaluate your case and contact you via email or phone within 5 to 7 business days.",
 
       // Sección de Marco Institucional
@@ -108,6 +110,7 @@ export default function Home() {
       opt2: "Estabilización Económica Familiar",
       opt3: "Asistencia Humanitaria Urgente / Salud",
       btnSubmitForm: "Enviar Solicitud Oficial",
+      btnSubmitting: "Enviando Solicitud...",
       formSuccess: "Su solicitud ha sido registrada correctamente. Nuestro comité de revisión institucional evaluará su caso y se pondrá en contacto con usted por correo o teléfono en un lapso de 5 a 7 días hábiles.",
 
       // Sección de Marco Institucional
@@ -163,12 +166,44 @@ export default function Home() {
     }
   };
 
-  // Manejo de envío del Formulario de Asistencia
-  const handleAssistanceSubmit = (e: React.FormEvent) => {
+  // Manejo de envío del Formulario de Asistencia con integración a Telegram
+  const handleAssistanceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAssistanceSubmitted(true);
-    setAssistanceForm({ fullName: '', email: '', phone: '', location: '', aidType: '', message: '' });
-    setTimeout(() => setAssistanceSubmitted(false), 10000); // Ocultar mensaje tras 10 segs
+    setIsSubmitting(true);
+
+    try {
+      // Mapeamos las keys del formulario a los nombres que espera nuestra API de Telegram
+      const payload = {
+        nombre: assistanceForm.fullName,
+        email: assistanceForm.email,
+        telefono: assistanceForm.phone,
+        ubicacion: assistanceForm.location,
+        tipoAyuda: assistanceForm.aidType,
+        mensaje: assistanceForm.message
+      };
+
+      const response = await fetch('/api/telegram', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        setAssistanceSubmitted(true);
+        // Limpiamos los campos del formulario
+        setAssistanceForm({ fullName: '', email: '', phone: '', location: '', aidType: '', message: '' });
+        setTimeout(() => setAssistanceSubmitted(false), 10000); // Ocultar mensaje tras 10 segs
+      } else {
+        alert('Hubo un problema al procesar el envío. Por favor, inténtelo de nuevo.');
+      }
+    } catch (error) {
+      console.error('Error al enviar el formulario:', error);
+      alert('Error de conexión. Inténtelo más tarde.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Manejo de envío del Newsletter en el Footer
@@ -204,7 +239,6 @@ export default function Home() {
           <span onClick={() => scrollToSection('mision')} className="cursor-pointer hover:text-black transition-colors relative">
             {t.nav[0]}
           </span>
-          {/* Se cambió a un componente Link que apunta a /precalificate */}
           <Link href="/precalificate" className="cursor-pointer hover:text-black transition-colors relative">
             {t.nav[1]}
           </Link>
@@ -233,7 +267,6 @@ export default function Home() {
             {t.heroDesc}
           </p>
           <div className="pt-2">
-            {/* Se cambió el botón por un Link que apunta a /precalificate manteniendo exactamente los mismos estilos de Tailwind */}
             <Link 
               href="/precalificate"
               className="inline-block border-2 border-[#111111] bg-[#111111] text-white px-8 py-3.5 font-bold text-xs tracking-wider uppercase rounded shadow-sm hover:bg-transparent hover:text-[#111111] transition-all duration-300"
@@ -276,7 +309,6 @@ export default function Home() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
             {prioritiesData.map((priority, index) => {
-              // Ajuste específico de encuadre vertical para el Área 02 (index === 1)
               const imageStyles = index === 1 
                 ? { backgroundImage: `url('${priority.img}')`, backgroundPosition: '50% 30%' } 
                 : { backgroundImage: `url('${priority.img}')` };
@@ -323,9 +355,10 @@ export default function Home() {
                   <input 
                     type="text" 
                     required
+                    disabled={isSubmitting}
                     value={assistanceForm.fullName}
                     onChange={(e) => setAssistanceForm({...assistanceForm, fullName: e.target.value})}
-                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black"
+                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black disabled:opacity-50"
                   />
                 </div>
                 <div>
@@ -333,9 +366,10 @@ export default function Home() {
                   <input 
                     type="email" 
                     required
+                    disabled={isSubmitting}
                     value={assistanceForm.email}
                     onChange={(e) => setAssistanceForm({...assistanceForm, email: e.target.value})}
-                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black"
+                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -346,9 +380,10 @@ export default function Home() {
                   <input 
                     type="tel" 
                     required
+                    disabled={isSubmitting}
                     value={assistanceForm.phone}
                     onChange={(e) => setAssistanceForm({...assistanceForm, phone: e.target.value})}
-                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black"
+                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black disabled:opacity-50"
                   />
                 </div>
                 <div>
@@ -356,10 +391,11 @@ export default function Home() {
                   <input 
                     type="text" 
                     required
+                    disabled={isSubmitting}
                     placeholder="e.g. Houston, TX"
                     value={assistanceForm.location}
                     onChange={(e) => setAssistanceForm({...assistanceForm, location: e.target.value})}
-                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black"
+                    className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -368,9 +404,10 @@ export default function Home() {
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">{t.lblAidType} *</label>
                 <select 
                   required
+                  disabled={isSubmitting}
                   value={assistanceForm.aidType}
                   onChange={(e) => setAssistanceForm({...assistanceForm, aidType: e.target.value})}
-                  className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black appearance-none"
+                  className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black appearance-none disabled:opacity-50"
                 >
                   <option value="">{t.lblSelect}</option>
                   <option value="older-adults">{t.opt1}</option>
@@ -384,18 +421,20 @@ export default function Home() {
                 <textarea 
                   rows={4}
                   required
+                  disabled={isSubmitting}
                   value={assistanceForm.message}
                   onChange={(e) => setAssistanceForm({...assistanceForm, message: e.target.value})}
-                  className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black resize-none"
+                  className="w-full bg-[#fbf9f4] border border-gray-300 rounded px-4 py-3 text-sm focus:outline-none focus:border-black resize-none disabled:opacity-50"
                 />
               </div>
 
               <div className="text-center pt-2">
                 <button 
                   type="submit" 
-                  className="w-full md:w-auto bg-[#111111] text-white px-10 py-4 font-bold text-xs tracking-wider uppercase rounded shadow-sm hover:bg-black transition-colors"
+                  disabled={isSubmitting}
+                  className="w-full md:w-auto bg-[#111111] text-white px-10 py-4 font-bold text-xs tracking-wider uppercase rounded shadow-sm hover:bg-black transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
-                  {t.btnSubmitForm}
+                  {isSubmitting ? t.btnSubmitting : t.btnSubmitForm}
                 </button>
               </div>
             </form>
@@ -479,7 +518,7 @@ export default function Home() {
         </div>
       </footer>
 
-      {/* MODAL SYSTEM (UX/UI ELEGANTE DE ALTURA FIJA) */}
+      {/* MODAL SYSTEM */}
       {activeModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white border border-[#e0dbd3] w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded p-6 md:p-8 space-y-6 shadow-2xl relative">
